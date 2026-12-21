@@ -38,3 +38,6 @@ Se agrega el método EnviarCesionAsync para enviar cesiones electrónicas.
 ## [1.4.1] - 28-11-2025
 Se corrige verbo de petición para la consulta de BHE, de GET a POST.
 Se corrige emisión de documentos de exportación
+
+## [1.4.5] - Sin publicar
+Se corrige `CalcularTotales()` para que las notas de crédito electrónicas (DTE 61) con `IndicadorMontosBruto = 1` conserven el total bruto y desglosen el IVA por diferencia.
