@@ -87,6 +87,14 @@ namespace SimpleSDK.Models.DTE
         [XmlElement("MntBruto")]
         public int IndicadorMontosBruto { get; set; }
         public bool ShouldSerializeIndicadorMontosBruto() { return IndicadorMontosBruto != 0; }
+
+        /// <summary>
+        /// En boletas, el valor 2 indica que los montos del detalle son netos.
+        /// </summary>
+        [XmlElement("IndMntNeto")]
+        public int IndicadorMontosNetosBoleta { get; set; }
+        public bool ShouldSerializeIndicadorMontosNetosBoleta() { return IndicadorMontosNetosBoleta != 0; }
+
         /// <summary>
         /// Indica en qué forma se pagará. En el caso de una Factura por “Entrega Gratuita”, se debe indicar el 3. Una Factura de este tipo no tiene derecho a crédito fiscal.
         /// </summary>

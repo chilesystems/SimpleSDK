@@ -300,7 +300,8 @@ namespace SimpleSDK.Helpers
 
 
         /// <summary>
-        /// Calcula el monto Exento, Neto, IVA y Total de un DTE según sus detalles. El descuento debe ir en porcentaje para que lo calcule.
+        /// Calcula los montos exento, neto, IVA y total de un DTE según sus detalles.
+        /// En notas de crédito con IndicadorMontosBruto = 1, los importes afectos ya incluyen IVA.
         /// </summary>
         /// <param name="dte">DTE a calcular sus totales.</param>
         public static void CalcularTotales(this DTE dte)
@@ -318,11 +319,12 @@ namespace SimpleSDK.Helpers
             if (descuentoPorcentaje.Value > 0 && descuentoPesos.Value > 0) throw new Exception("No se puede tener un descuento en porcentaje y pesos al mismo tiempo.");
 
             //DOCUMENTO - ENCABEZADO - TOTALES - CAMPOS OBLIGATORIOS
-            if (dte.Documento.Encabezado.IdentificacionDTE.TipoDTE != TipoDTE.DTEType.BoletaElectronica
-                && dte.Documento.Encabezado.IdentificacionDTE.TipoDTE != TipoDTE.DTEType.BoletaElectronicaExenta)
+            var identificacion = dte.Documento.Encabezado.IdentificacionDTE;
+            if (identificacion.TipoDTE != TipoDTE.DTEType.BoletaElectronica
+                && identificacion.TipoDTE != TipoDTE.DTEType.BoletaElectronicaExenta)
             {
                 dte.Documento.Encabezado.Totales.TasaIVA = Convert.ToDouble(19);
-                var neto = dte.Documento.Detalles
+                var montoAfecto = dte.Documento.Detalles
                     .Where(x => x.IndicadorExento == IndicadorFacturacionExencionEnum.NotSet)
                     .Sum(x => x.MontoItem);
 
@@ -332,21 +334,33 @@ namespace SimpleSDK.Helpers
 
                 if (descuentoPorcentaje.HasValue && descuentoPorcentaje.Value > 0)
                 {
-                    var montoDescuentoAfecto = (int)Math.Round(neto * (descuentoPorcentaje.Value / 100), 0, MidpointRounding.AwayFromZero);
-                    neto -= montoDescuentoAfecto;
+                    var montoDescuentoAfecto = (int)Math.Round(montoAfecto * (descuentoPorcentaje.Value / 100), 0, MidpointRounding.AwayFromZero);
+                    montoAfecto -= montoDescuentoAfecto;
                 }
-                else if (descuentoPesos.HasValue && descuentoPesos.Value > 0) 
-                { 
-                    neto -= (int)descuentoPesos.Value;
+                else if (descuentoPesos.HasValue && descuentoPesos.Value > 0)
+                {
+                    montoAfecto -= (int)descuentoPesos.Value;
                 }
-                var iva = (int)Math.Round(neto * 0.19, 0);
+
+                int neto, iva;
+                if (identificacion.TipoDTE == TipoDTE.DTEType.NotaCreditoElectronica && identificacion.IndicadorMontosBruto == 1)
+                {
+                    neto = (int)Math.Round(montoAfecto / 1.19m, MidpointRounding.AwayFromZero);
+                    // El IVA por diferencia conserva el bruto incluso cuando se redondea el neto.
+                    iva = montoAfecto - neto;
+                }
+                else
+                {
+                    neto = montoAfecto;
+                    iva = (int)Math.Round(neto * 0.19, 0);
+                }
                 int retenido = 0;
 
                 if (dte.Documento.Detalles.Any(x => x.CodigoImpuestoAdicional != null))
                 {
                     retenido = (int)Math.Round(
                         dte.Documento.Detalles
-                        .Where(x => x.CodigoImpuestoAdicional.First() == TipoImpuesto.TipoImpuestoEnum.IVARetenidoTotal)
+                        .Where(x => x.CodigoImpuestoAdicional?.FirstOrDefault() == TipoImpuesto.TipoImpuestoEnum.IVARetenidoTotal)
                         .Sum(x => x.MontoItem) * 0.19, 0);
 
                     if (retenido != 0)
@@ -371,7 +385,7 @@ namespace SimpleSDK.Helpers
             else
             {
                 /*En las boletas, sólo es necesario informar el monto total*/
-                if (dte.Documento.Encabezado.IdentificacionDTE.TipoDTE == TipoDTE.DTEType.BoletaElectronica)
+                if (identificacion.TipoDTE == TipoDTE.DTEType.BoletaElectronica)
                 {
                     var totalBrutoAfecto = dte.Documento.Detalles
                     .Where(x => x.IndicadorExento == IndicadorFacturacionExencionEnum.NotSet)
